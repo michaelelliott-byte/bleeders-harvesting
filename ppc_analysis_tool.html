@@ -1,0 +1,317 @@
+
+<h2 class="sr-only">PPC Analysis Tool — identify negative targets and harvest new keywords from your campaign data</h2>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.app { padding: 1.5rem 0; }
+.upload-zone { border: 1.5px dashed var(--color-border-secondary); border-radius: var(--border-radius-lg); padding: 2.5rem; text-align: center; cursor: pointer; transition: background 0.15s; background: var(--color-background-secondary); }
+.upload-zone:hover, .upload-zone.drag { background: var(--color-background-tertiary); border-color: var(--color-border-primary); }
+.upload-zone input { display: none; }
+.tabs { display: flex; gap: 0; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); overflow: hidden; margin: 1.5rem 0 1rem; }
+.tab { flex: 1; padding: 0.6rem 1rem; font-size: 14px; background: var(--color-background-secondary); border: none; cursor: pointer; color: var(--color-text-secondary); border-right: 0.5px solid var(--color-border-tertiary); transition: background 0.1s, color 0.1s; }
+.tab:last-child { border-right: none; }
+.tab.active { background: var(--color-background-primary); color: var(--color-text-primary); font-weight: 500; }
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 1.25rem; }
+.stat { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 0.75rem 1rem; }
+.stat-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+.stat-value { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+.stat-value.danger { color: #A32D2D; }
+.stat-value.success { color: #3B6D11; }
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+.section-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+.copy-btn { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 14px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); cursor: pointer; color: var(--color-text-primary); transition: background 0.1s; }
+.copy-btn:hover { background: var(--color-background-secondary); }
+.copy-btn.copied { color: #3B6D11; border-color: #639922; }
+.table-wrap { border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); overflow: hidden; margin-bottom: 1.5rem; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+thead tr { background: var(--color-background-secondary); }
+th { padding: 9px 12px; text-align: left; color: var(--color-text-secondary); font-weight: 500; font-size: 12px; border-bottom: 0.5px solid var(--color-border-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td { padding: 8px 12px; border-bottom: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--color-background-secondary); }
+.badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 100px; font-weight: 500; }
+.badge-neg { background: #FCEBEB; color: #A32D2D; }
+.badge-pause { background: #FAEEDA; color: #854F0B; }
+.badge-harvest { background: #EAF3DE; color: #3B6D11; }
+.filter-row { display: flex; gap: 10px; margin-bottom: 1rem; align-items: center; flex-wrap: wrap; }
+.filter-row input, .filter-row select { font-size: 13px; padding: 6px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); height: 34px; }
+.empty { text-align: center; padding: 3rem 1rem; color: var(--color-text-secondary); font-size: 14px; }
+.action-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.hint { font-size: 12px; color: var(--color-text-secondary); margin-top: 6px; }
+.accel { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.accel.green { background: #639922; }
+.accel.red { background: #E24B4A; }
+.col-term { width: 28%; }
+.col-type { width: 12%; }
+.col-campaign { width: 20%; }
+.col-clicks { width: 10%; }
+.col-spend { width: 10%; }
+.col-sales { width: 10%; }
+.col-acos { width: 10%; }
+.col-action { width: 0; display: none; }
+.pagination { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--color-text-secondary); }
+.page-btn { padding: 4px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); cursor: pointer; color: var(--color-text-primary); font-size: 13px; }
+.page-btn:disabled { opacity: 0.4; cursor: default; }
+</style>
+
+<div class="app">
+
+  <div id="upload-section">
+    <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept=".csv,.tsv,.txt" />
+      <i class="ti ti-upload" style="font-size:28px; color: var(--color-text-secondary); margin-bottom:10px; display:block;" aria-hidden="true"></i>
+      <p style="font-size:15px; font-weight:500; color:var(--color-text-primary); margin-bottom:6px;">Drop your PPC data file here</p>
+      <p style="font-size:13px; color:var(--color-text-secondary);">CSV or TSV — must include columns for search term/target, clicks, orders/sales, spend, match type, and campaign name</p>
+    </div>
+    <p class="hint" style="text-align:center; margin-top:10px;">Supports Amazon Sponsored Products search term reports and bulk files</p>
+  </div>
+
+  <div id="main-section" style="display:none;">
+    <div class="stats-row" id="statsRow"></div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('negatives')"><i class="ti ti-ban" aria-hidden="true"></i> Negatives & pauses</button>
+      <button class="tab" onclick="switchTab('harvest')"><i class="ti ti-plant" aria-hidden="true"></i> Keyword harvest</button>
+    </div>
+
+    <div id="tab-negatives">
+      <div class="section-header">
+        <span class="section-title">Terms with 10+ clicks and no sales <span id="negCount" style="color:var(--color-text-secondary); font-weight:400;"></span></span>
+        <div class="action-row">
+          <button class="copy-btn" id="copyNegBtn" onclick="copyTerms('neg')"><i class="ti ti-copy" aria-hidden="true"></i> Copy all terms</button>
+          <button class="copy-btn" onclick="resetData()" style="color:var(--color-text-secondary);"><i class="ti ti-refresh" aria-hidden="true"></i> New file</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <input type="text" id="negSearch" placeholder="Filter terms…" oninput="renderNegatives()" style="flex:1; min-width:160px;" />
+        <select id="negType" onchange="renderNegatives()">
+          <option value="">All match types</option>
+          <option value="exact">Exact</option>
+          <option value="phrase">Phrase</option>
+          <option value="broad">Broad</option>
+          <option value="auto">Auto</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th class="col-term">Search term / target</th>
+            <th class="col-type">Type</th>
+            <th class="col-campaign">Campaign</th>
+            <th class="col-clicks">Clicks</th>
+            <th class="col-spend">Spend</th>
+            <th class="col-sales">Orders</th>
+            <th class="col-acos">Action</th>
+          </tr></thead>
+          <tbody id="negTable"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="negPag"></div>
+    </div>
+
+    <div id="tab-harvest" style="display:none;">
+      <div class="section-header">
+        <span class="section-title">Harvest candidates — auto low ACoS &lt;30% <span id="harvCount" style="color:var(--color-text-secondary); font-weight:400;"></span></span>
+        <div class="action-row">
+          <button class="copy-btn" id="copyHarvBtn" onclick="copyTerms('harv')"><i class="ti ti-copy" aria-hidden="true"></i> Copy all terms</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <input type="text" id="harvSearch" placeholder="Filter terms…" oninput="renderHarvest()" style="flex:1; min-width:160px;" />
+        <select id="harvAcos" onchange="renderHarvest()">
+          <option value="30">ACoS &lt; 30%</option>
+          <option value="20">ACoS &lt; 20%</option>
+          <option value="15">ACoS &lt; 15%</option>
+          <option value="10">ACoS &lt; 10%</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th class="col-term">Search term / target</th>
+            <th class="col-type">Type</th>
+            <th class="col-campaign">Campaign</th>
+            <th class="col-clicks">Clicks</th>
+            <th class="col-spend">Spend</th>
+            <th class="col-sales">Orders</th>
+            <th class="col-acos">ACoS</th>
+          </tr></thead>
+          <tbody id="harvTable"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="harvPag"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+let negData = [], harvData = [], negPage = 1, harvPage = 1;
+const PAGE = 50;
+
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+document.getElementById('fileInput').addEventListener('change', e => handleFile(e.target.files[0]));
+
+function handleFile(file) {
+  if (!file) return;
+  Papa.parse(file, {
+    header: true, skipEmptyLines: true,
+    complete: res => processData(res.data, res.meta.fields || [])
+  });
+}
+
+function normalise(row, fields) {
+  const find = (...keys) => {
+    for (const k of keys) {
+      const f = fields.find(f => f.toLowerCase().replace(/[^a-z0-9]/g,'').includes(k.toLowerCase().replace(/[^a-z0-9]/g,'')));
+      if (f && row[f] !== undefined) return f;
+    }
+    return null;
+  };
+  const v = k => { const f = find(k); return f ? row[f] : ''; };
+  const n = k => { const raw = v(k); return parseFloat(String(raw).replace(/[£$,\s]/g,'')) || 0; };
+
+  const term = v('customerSearchTerm') || v('searchTerm') || v('searchterm') || v('Targeting') || v('targeting') || v('keyword') || v('target') || '';
+  const campaign = v('campaignName') || v('campaign') || '';
+  const adGroup = v('adGroupName') || v('adgroup') || '';
+  const matchType = v('matchType') || v('matchtype') || v('type') || '';
+  const clicks = n('clicks');
+  const spend = n('spend') || n('cost');
+  const orders = n('orders') || n('units') || n('sales') || n('conversions') || n('7dayTotalOrders') || 0;
+  const revenue = n('sales') || n('revenue') || n('7dayTotalSales') || 0;
+  const acos = revenue > 0 ? (spend / revenue) * 100 : (spend > 0 ? 9999 : 0);
+
+  return { term, campaign, adGroup, matchType, clicks, spend, orders, revenue, acos };
+}
+
+function processData(rows, fields) {
+  const parsed = rows.map(r => normalise(r, fields)).filter(r => r.term && r.term.length > 0);
+
+  negData = parsed.filter(r => r.clicks >= 10 && r.orders === 0);
+
+  const campaignLow = r => {
+    const c = (r.campaign + ' ' + r.adGroup).toLowerCase();
+    return c.includes('auto') || c.includes('low') || c.includes('discovery') || c.includes('broad') || c.includes('brd');
+  };
+  harvData = parsed.filter(r => campaignLow(r) && r.orders > 0 && r.acos < 30 && r.acos > 0 && r.clicks >= 3);
+  harvData.sort((a,b) => a.acos - b.acos);
+
+  const totalSpend = parsed.reduce((s,r) => s+r.spend, 0);
+  const wastedSpend = negData.reduce((s,r) => s+r.spend, 0);
+
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat"><div class="stat-label">Total terms</div><div class="stat-value">${parsed.length.toLocaleString()}</div></div>
+    <div class="stat"><div class="stat-label">Negative / pause</div><div class="stat-value danger">${negData.length}</div></div>
+    <div class="stat"><div class="stat-label">Wasted spend</div><div class="stat-value danger">£${wastedSpend.toFixed(2)}</div></div>
+    <div class="stat"><div class="stat-label">Harvest candidates</div><div class="stat-value success">${harvData.length}</div></div>
+    <div class="stat"><div class="stat-label">Total spend</div><div class="stat-value">£${totalSpend.toFixed(2)}</div></div>
+  `;
+
+  document.getElementById('negCount').textContent = `(${negData.length})`;
+  document.getElementById('harvCount').textContent = `(${harvData.length})`;
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('main-section').style.display = 'block';
+  negPage = 1; harvPage = 1;
+  renderNegatives();
+  renderHarvest();
+}
+
+function getFilteredNeg() {
+  const q = document.getElementById('negSearch').value.toLowerCase();
+  const t = document.getElementById('negType').value.toLowerCase();
+  return negData.filter(r =>
+    (!q || r.term.toLowerCase().includes(q) || r.campaign.toLowerCase().includes(q)) &&
+    (!t || r.matchType.toLowerCase().includes(t) || (t === 'auto' && r.campaign.toLowerCase().includes('auto')))
+  );
+}
+
+function getFilteredHarv() {
+  const q = document.getElementById('harvSearch').value.toLowerCase();
+  const maxAcos = parseFloat(document.getElementById('harvAcos').value);
+  return harvData.filter(r =>
+    (!q || r.term.toLowerCase().includes(q) || r.campaign.toLowerCase().includes(q)) &&
+    r.acos < maxAcos
+  );
+}
+
+function renderNegatives() {
+  const data = getFilteredNeg();
+  document.getElementById('negCount').textContent = `(${data.length})`;
+  const page = data.slice((negPage-1)*PAGE, negPage*PAGE);
+  const tbody = document.getElementById('negTable');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">No terms found with 10+ clicks and zero sales</td></tr>'; document.getElementById('negPag').innerHTML=''; return; }
+  tbody.innerHTML = page.map(r => `
+    <tr>
+      <td title="${esc(r.term)}" style="font-family:var(--font-mono); font-size:12px;">${esc(r.term)}</td>
+      <td><span class="badge badge-neg">${esc(r.matchType || 'auto')}</span></td>
+      <td title="${esc(r.campaign)}" style="color:var(--color-text-secondary);">${esc(r.campaign)}</td>
+      <td>${r.clicks}</td>
+      <td>£${r.spend.toFixed(2)}</td>
+      <td>0</td>
+      <td><span class="badge badge-neg">Negative</span></td>
+    </tr>
+  `).join('');
+  renderPag('negPag', data.length, negPage, p => { negPage=p; renderNegatives(); });
+}
+
+function renderHarvest() {
+  const data = getFilteredHarv();
+  document.getElementById('harvCount').textContent = `(${data.length})`;
+  const page = data.slice((harvPage-1)*PAGE, harvPage*PAGE);
+  const tbody = document.getElementById('harvTable');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">No harvest candidates found — try adjusting the ACoS threshold</td></tr>'; document.getElementById('harvPag').innerHTML=''; return; }
+  tbody.innerHTML = page.map(r => `
+    <tr>
+      <td title="${esc(r.term)}" style="font-family:var(--font-mono); font-size:12px;">${esc(r.term)}</td>
+      <td><span class="badge badge-harvest">${esc(r.matchType || 'auto')}</span></td>
+      <td title="${esc(r.campaign)}" style="color:var(--color-text-secondary);">${esc(r.campaign)}</td>
+      <td>${r.clicks}</td>
+      <td>£${r.spend.toFixed(2)}</td>
+      <td>${r.orders}</td>
+      <td style="font-weight:500; color:${r.acos < 15 ? '#3B6D11' : r.acos < 20 ? '#639922' : '#854F0B'}">${r.acos.toFixed(1)}%</td>
+    </tr>
+  `).join('');
+  renderPag('harvPag', data.length, harvPage, p => { harvPage=p; renderHarvest(); });
+}
+
+function renderPag(id, total, current, cb) {
+  const pages = Math.ceil(total / PAGE);
+  if (pages <= 1) { document.getElementById(id).innerHTML=''; return; }
+  document.getElementById(id).innerHTML = `
+    <button class="page-btn" ${current===1?'disabled':''} onclick="(${cb.toString()})(${current-1})">‹</button>
+    <span>Page ${current} of ${pages}</span>
+    <button class="page-btn" ${current===pages?'disabled':''} onclick="(${cb.toString()})(${current+1})">›</button>
+    <span style="margin-left:auto;">${total} terms</span>
+  `;
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function copyTerms(type) {
+  const data = type === 'neg' ? getFilteredNeg() : getFilteredHarv();
+  const terms = [...new Set(data.map(r => r.term.trim()))].filter(Boolean);
+  const text = terms.join('\n');
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById(type === 'neg' ? 'copyNegBtn' : 'copyHarvBtn');
+    btn.classList.add('copied');
+    btn.innerHTML = '<i class="ti ti-check" aria-hidden="true"></i> Copied ' + terms.length + ' terms';
+    setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = '<i class="ti ti-copy" aria-hidden="true"></i> Copy all terms'; }, 2500);
+  });
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (i===0 && tab==='negatives') || (i===1 && tab==='harvest')));
+  document.getElementById('tab-negatives').style.display = tab === 'negatives' ? '' : 'none';
+  document.getElementById('tab-harvest').style.display = tab === 'harvest' ? '' : 'none';
+}
+
+function resetData() {
+  document.getElementById('main-section').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'block';
+  document.getElementById('fileInput').value = '';
+}
+</script>
